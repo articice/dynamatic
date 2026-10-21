@@ -965,43 +965,30 @@ void TranslateLLVMToStd::translateFunnelShiftIntrinsic(
   assert(a.getType().getIntOrFloatBitWidth() ==
          b.getType().getIntOrFloatBitWidth());
 
-  // 1. Extend to width a + b
-
-  auto aExt = builder.create<arith::ExtUIOp>(
-      UnknownLoc::get(ctx), mlir::IntegerType::get(ctx, width * 2), a);
-  auto bExt = builder.create<arith::ExtUIOp>(
-      UnknownLoc::get(ctx), mlir::IntegerType::get(ctx, width * 2), b);
-  auto cExt = builder.create<arith::ExtUIOp>(
-      UnknownLoc::get(ctx), mlir::IntegerType::get(ctx, width * 2), c);
-
-  auto constValueWidth = builder.create<arith::ConstantIntOp>(
-      UnknownLoc::get(ctx), width, aExt.getType().getIntOrFloatBitWidth());
-
-  // 2. Shift `a` and OR `b`
-  auto aShift = builder.create<arith::ShLIOp>(UnknownLoc::get(ctx), aExt,
-                                              constValueWidth);
-  auto aConcatB =
-      builder.create<arith::OrIOp>(UnknownLoc::get(ctx), aShift, bExt);
-
-  // 3. Shift the wide value by c
-  mlir::Value wideShifted;
-  mlir::Value resultExt;
-
-  if (calledFunc->getIntrinsicID() == Intrinsic::fshl) {
-    wideShifted =
-        builder.create<arith::ShLIOp>(UnknownLoc::get(ctx), aConcatB, cExt);
-    // 4. Take the upper part.
-    // - First shift the upper `width` bits to the lsb position
-    resultExt = builder.create<arith::ShRUIOp>(UnknownLoc::get(ctx),
-                                               wideShifted, constValueWidth);
-  } else {
-    resultExt =
-        builder.create<arith::ShRUIOp>(UnknownLoc::get(ctx), aConcatB, cExt);
-  }
-
-  // - Then truncate the result down to `width`-bit
-  auto result = builder.create<arith::TruncIOp>(
-      UnknownLoc::get(ctx), mlir::IntegerType::get(ctx, width), resultExt);
+  // Lowered at the operands' width (concatenating to 2 * width would need
+  // 128-bit channels for 64-bit operands, beyond what the backend supports):
+  //   s = c mod width
+  //   fshl: s == 0 ? a : (a << s) | (b >> (width - s))
+  //   fshr: s == 0 ? b : (a << (width - s)) | (b >> s)
+  // The s == 0 case is selected because a shift by `width` is undefined.
+  auto loc = UnknownLoc::get(ctx);
+  auto cst = [&](int64_t v) {
+    return builder.create<arith::ConstantIntOp>(loc, v, width).getResult();
+  };
+  mlir::Value s;
+  if (llvm::isPowerOf2_32(width))
+    s = builder.create<arith::AndIOp>(loc, c, cst(width - 1));
+  else
+    s = builder.create<arith::RemUIOp>(loc, c, cst(width));
+  mlir::Value inv = builder.create<arith::SubIOp>(loc, cst(width), s);
+  bool left = calledFunc->getIntrinsicID() == Intrinsic::fshl;
+  mlir::Value hi = builder.create<arith::ShLIOp>(loc, a, left ? s : inv);
+  mlir::Value lo = builder.create<arith::ShRUIOp>(loc, b, left ? inv : s);
+  mlir::Value both = builder.create<arith::OrIOp>(loc, hi, lo);
+  mlir::Value isZero = builder.create<arith::CmpIOp>(
+      loc, arith::CmpIPredicate::eq, s, cst(0));
+  mlir::Value result = builder.create<arith::SelectOp>(
+      loc, isZero, left ? a : b, both);
 
   valueMap[callInst] = result;
 }

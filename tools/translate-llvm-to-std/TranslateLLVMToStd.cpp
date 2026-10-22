@@ -173,8 +173,9 @@ void convertInitializerToDenseElemAttrRecursive(
   for (unsigned i = 0; i < arrType->getNumElements(); ++i) {
     auto *elem = constValue->getAggregateElement(i);
     if (auto *constInt = llvm::dyn_cast<llvm::ConstantInt>(elem)) {
+      // The APInt keeps all bits: getSExtValue() would drop those above 64
       values.push_back(
-          mlir::IntegerAttr::get(baseMLIRElemType, constInt->getSExtValue()));
+          mlir::IntegerAttr::get(baseMLIRElemType, constInt->getValue()));
     } else if (auto *constFloat = llvm::dyn_cast<llvm::ConstantFP>(elem)) {
       values.push_back(
           mlir::FloatAttr::get(baseMLIRElemType, constFloat->getValueAPF()));
@@ -448,9 +449,12 @@ void TranslateLLVMToStd::createConstants(llvm::Function *llvmFunc) {
         }
 
         if (auto *intConst = dyn_cast<ConstantInt>(val)) {
+          // From the APInt, so that constants wider than 64 bits keep all their
+          // bits (getSExtValue() returns only the low 64)
           APInt intVal = intConst->getValue();
-          auto constOp = builder.create<arith::ConstantIntOp>(
-              loc, intVal.getSExtValue(), intVal.getBitWidth());
+          auto constOp = builder.create<arith::ConstantOp>(
+              loc, builder.getIntegerAttr(
+                       builder.getIntegerType(intVal.getBitWidth()), intVal));
           valueMap[val] = constOp->getResult(0);
           loc = constOp->getLoc();
         }
@@ -645,10 +649,17 @@ void TranslateLLVMToStd::translateGEPInst(llvm::GetElementPtrInst *gepInst) {
   // Sizes are the ones in memory, as given by the data layout (e.g., 16 bits
   // for a 12-bit integer)
   const llvm::DataLayout &dl = gepInst->getModule()->getDataLayout();
+  // Size of a type in memory. Integers wider than 64 bits take whole 64-bit
+  // words, as _BitInt(N) does in the x86-64 ABI and as arrays of 64-bit limbs
+  // do (e.g., Rust's warp-hls Bits<W, L>); the default data layout would give
+  // i516 68 bytes, so the index scaling below would not match the source
+  auto memoryBits = [&](llvm::Type *type) -> int64_t {
+    if (type->isIntegerTy() && type->getIntegerBitWidth() > 64)
+      return llvm::alignTo(type->getIntegerBitWidth(), 64);
+    return dl.getTypeAllocSizeInBits(type).getFixedValue();
+  };
   // Number of bits the address advances when the index increases by one
-  int64_t offsetBitsPerIndex =
-      dl.getTypeAllocSizeInBits(gepInst->getSourceElementType())
-          .getFixedValue();
+  int64_t offsetBitsPerIndex = memoryBits(gepInst->getSourceElementType());
   // Size of the elements of the memref that the GEP accesses (e.g., i32 for
   // "int a[N]"), which the translated index counts
   int64_t memrefElemBitWidth = offsetBitsPerIndex;
@@ -662,8 +673,7 @@ void TranslateLLVMToStd::translateGEPInst(llvm::GetElementPtrInst *gepInst) {
                                 : llvm::Type::getFloatTy(gepInst->getContext()))
             : static_cast<llvm::Type *>(llvm::IntegerType::get(
                   gepInst->getContext(), elemType.getIntOrFloatBitWidth()));
-    memrefElemBitWidth =
-        dl.getTypeAllocSizeInBits(llvmElemType).getFixedValue();
+    memrefElemBitWidth = memoryBits(llvmElemType);
   }
 
   mlir::Value index;
@@ -671,11 +681,14 @@ void TranslateLLVMToStd::translateGEPInst(llvm::GetElementPtrInst *gepInst) {
     // The index advances by a fraction of a memref element (e.g., by bytes in
     // "getelementptr i8, ptr %a, i64 %offset"). The access is aligned to an
     // element, so the offset is a whole number of elements
-    assert(memrefElemBitWidth % offsetBitsPerIndex == 0 &&
-           "GEP index offset is not a fraction of the element size");
+    // Checked in release builds too: a wrong ratio silently corrupts addresses
+    if (memrefElemBitWidth % offsetBitsPerIndex != 0)
+      llvm::report_fatal_error("GEP index offset is not a fraction of the "
+                               "memref's element size");
     int64_t ratio = memrefElemBitWidth / offsetBitsPerIndex;
-    assert(llvm::isPowerOf2_64(ratio) &&
-           "element size is not a power-of-two multiple of the index offset");
+    if (!llvm::isPowerOf2_64(ratio))
+      llvm::report_fatal_error("memref element size is not a power-of-two "
+                               "multiple of the GEP index offset");
     if (auto *constVal = dyn_cast<Constant>(gepIndex)) {
       int64_t constInt = *constVal->getUniqueInteger().getRawData();
       assert(constInt % ratio == 0 && "Incorrect alignment!");
@@ -690,8 +703,9 @@ void TranslateLLVMToStd::translateGEPInst(llvm::GetElementPtrInst *gepInst) {
     }
   } else {
     // canonicalize-geps flattened the index into memref elements
-    assert(offsetBitsPerIndex == memrefElemBitWidth &&
-           "GEP index does not count the memref's elements");
+    if (offsetBitsPerIndex != memrefElemBitWidth)
+      llvm::report_fatal_error("GEP index does not count the memref's "
+                               "elements");
     index = mlirIndexValue;
   }
 
@@ -898,19 +912,19 @@ void TranslateLLVMToStd::translateMemsetIntrinsic(llvm::CallInst *callInst) {
 
   // Say we store 1 (in i8) for length 64, with the element type i32
   // Here we need to store 64 * i8 / i32 = 16 elements
-  int64_t valueInTargetType = 0;
   assert(elemWidth % 8 == 0 && "");
   if (auto *constInst =
           llvm::dyn_cast<llvm::ConstantInt>(callInst->getArgOperand(1))) {
-    auto i8value = constInst->getLimitedValue();
-
-    for (size_t bytePos = 0; bytePos < elemWidth / 8; ++bytePos) {
-      valueInTargetType += i8value << (bytePos * 8);
-    }
+    // The byte repeated over the element, as an APInt so that elements wider
+    // than 64 bits work too
+    APInt i8value(8, constInst->getLimitedValue());
+    APInt valueInTargetType = APInt::getSplat(elemWidth, i8value);
     unsigned numElemsToStore = length * 8 / elemWidth;
 
-    auto valueToSave = builder.create<arith::ConstantIntOp>(
-        UnknownLoc::get(ctx), valueInTargetType, elemWidth);
+    auto valueToSave = builder.create<arith::ConstantOp>(
+        UnknownLoc::get(ctx),
+        builder.getIntegerAttr(builder.getIntegerType(elemWidth),
+                               valueInTargetType));
 
     for (size_t elemPos = 0; elemPos < numElemsToStore; ++elemPos) {
 

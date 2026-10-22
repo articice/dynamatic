@@ -646,9 +646,9 @@ ModuleDiscriminator::ModuleDiscriminator(Operation *op) {
         // Bitwidth and binary-encoded constant value
         ChannelType cstType = cstOp.getResult().getType();
         unsigned bitwidth = cstType.getDataBitWidth();
-        if (bitwidth > 64) {
-          cstOp.emitError() << "Constant value has bitwidth " << bitwidth
-                            << ", but we only support up to 64.";
+        if (bitwidth > 64 && !isa<IntegerType>(cstType.getDataType())) {
+          cstOp.emitError() << "Floating-point constant has bitwidth "
+                            << bitwidth << ", but we only support up to 64.";
           unsupported = true;
           return;
         }
@@ -658,16 +658,12 @@ ModuleDiscriminator::ModuleDiscriminator(Operation *op) {
         TypedAttr valueAttr = cstOp.getValueAttr();
         std::string bitValue;
         if (auto intType = dyn_cast<IntegerType>(cstType.getDataType())) {
-          APInt value = cast<mlir::IntegerAttr>(valueAttr).getValue();
-
-          // Bitset requires a compile-time constant, just use 64 and
-          // manually truncate the value after so that it is the exact
-          // bitwidth we need
-          if (intType.isUnsignedInteger())
-            bitValue = std::bitset<64>(value.getZExtValue()).to_string();
-          else
-            bitValue = std::bitset<64>(value.getSExtValue()).to_string();
-          bitValue = bitValue.substr(64 - bitwidth);
+          // Bits straight from the APInt, so integers of any width work
+          APInt value = cast<mlir::IntegerAttr>(valueAttr).getValue().zextOrTrunc(
+              intType.getWidth());
+          bitValue.assign(bitwidth, '0');
+          for (unsigned i = 0; i < bitwidth; ++i)
+            bitValue[bitwidth - 1 - i] = value[i] ? '1' : '0';
         } else if (isa<FloatType>(cstType.getDataType())) {
           mlir::FloatAttr attr = cast<mlir::FloatAttr>(valueAttr);
           APInt floatInt = attr.getValue().bitcastToAPInt();

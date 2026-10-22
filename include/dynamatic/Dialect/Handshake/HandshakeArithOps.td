@@ -406,23 +406,18 @@ def Handshake_ConstantOp : Handshake_Arith_Op<"constant", [
       ::mlir::Type ui32 = ::mlir::IntegerType::get(ctx, 32, ::mlir::IntegerType::Unsigned);
       ChannelType cstType = getResult().getType();
       unsigned bitwidth = cstType.getDataBitWidth();
-      if (bitwidth > 64) {
-        (*this)->emitError() << "Constant value has bitwidth " << bitwidth
-                             << ", but we only support up to 64.";
-        return ::mlir::failure();
-      }
       TypedAttr valueAttr = getValueAttr();
       std::string bitValue(bitwidth, '0');
-      if (auto intType = ::mlir::dyn_cast<::mlir::IntegerType>(cstType.getDataType())) {
-        ::llvm::APInt value = ::mlir::cast<::mlir::IntegerAttr>(valueAttr).getValue();
-        uint64_t raw = intType.isUnsignedInteger() ? value.getZExtValue()
-                                                   : (uint64_t)value.getSExtValue();
+      if (::mlir::isa<::mlir::IntegerType>(cstType.getDataType())) {
+        // Bits straight from the APInt, so integers of any width work
+        ::llvm::APInt value =
+            ::mlir::cast<::mlir::IntegerAttr>(valueAttr).getValue().zextOrTrunc(bitwidth);
         for (unsigned i = 0; i < bitwidth; ++i)
-          bitValue[bitwidth - 1 - i] = ((raw >> i) & 1) ? '1' : '0';
+          bitValue[bitwidth - 1 - i] = value[i] ? '1' : '0';
       } else if (::mlir::isa<::mlir::FloatType>(cstType.getDataType())) {
         ::mlir::FloatAttr attr = ::mlir::cast<::mlir::FloatAttr>(valueAttr);
         ::llvm::APInt floatInt = attr.getValue().bitcastToAPInt();
-        if (floatInt.getBitWidth() != 32 && floatInt.getBitWidth() != 64) {
+        if (bitwidth > 64 || (floatInt.getBitWidth() != 32 && floatInt.getBitWidth() != 64)) {
           (*this)->emitError() << "Constant has unsupported floating point bitwidth.";
           return ::mlir::failure();
         }

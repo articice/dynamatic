@@ -399,6 +399,19 @@ def FlattenModules : Pass<"hw-flatten-modules", "mlir::ModuleOp"> {
 }
 
 
+def CollapseWireUnits : Pass<"hw-collapse-wire-units", "mlir::ModuleOp"> {
+  let summary = "Replace instances of wire-only RTL units by their wiring";
+  let description = [{
+    Some RTL units are only wires between their channels: handshake.store
+    forwards its address and data to the memory interface unchanged, and
+    handshake.br forwards its input. This pass removes their hw.instance ops
+    (after lower-handshake-to-hw), connecting every user of a forwarded output
+    to the matching input, and erases their external modules once unused.
+    The circuit is unchanged; flows that implement each unit as a separate
+    block (DynaRapid) need it, since a unit without cells cannot be placed.
+  }];
+}
+
 def BackAnnotate : Pass<"back-annotate", "mlir::ModuleOp"> {
   let summary = "Back-annotates IR from JSON-formatted attributes";
   let description = [{

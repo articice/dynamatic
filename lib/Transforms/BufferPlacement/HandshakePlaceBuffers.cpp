@@ -743,6 +743,12 @@ LogicalResult HandshakePlaceBuffersPass::placeWithoutUsingMILP() {
     // at least one opaque and one transparent slot, unless a constraint
     // explicitly prevents us from putting a buffer there
     for (auto mergeLikeOp : funcOp.getOps<MergeLikeOpInterface>()) {
+      // A merge with a single input (the entry of a block with one
+      // predecessor) does not close a cycle: every cycle also goes through a
+      // merge-like with several inputs at the loop header. Canonicalization
+      // removes it later, and its buffers would remain on a straight path
+      if (mergeLikeOp.getDataOperands().size() < 2)
+        continue;
       ChannelBufProps &resProps = channelProps[mergeLikeOp->getResult(0)];
       if (resProps.maxTrans.value_or(1) >= 1) {
         resProps.minTrans = std::max(resProps.minTrans, 1U);

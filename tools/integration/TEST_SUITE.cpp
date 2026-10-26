@@ -216,17 +216,24 @@ int IntegrationTest::run() {
     scriptFile << "verify-invariants" << std::endl;
   }
 
+  // The simulator comes from DYNAMATIC_SIMULATOR (vsim, xsim, ghdl or
+  // verilator); without it, the frontend's default (vsim).
+  std::string simulate = "simulate";
+  if (const char *simulator = std::getenv("DYNAMATIC_SIMULATOR");
+      simulator && *simulator)
+    simulate += std::string(" --simulator ") + simulator;
+
   // Verify Verilog works correctly
   if (this->testVerilog) {
     scriptFile << "write-hdl --hdl verilog" << std::endl
-               << "simulate" << std::endl;
+               << simulate << std::endl;
   }
   // Verify VHDL works correctly
   if (this->testVHDL) {
     // By default, the report containing the simulation time is re-written
     // during the second simulation (i.e., the VHDL simulation).
     scriptFile << "write-hdl --hdl vhdl" << std::endl
-               << "simulate" << std::endl;
+               << simulate << std::endl;
   }
   scriptFile << "exit" << std::endl;
 

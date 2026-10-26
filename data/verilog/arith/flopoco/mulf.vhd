@@ -43,7 +43,7 @@ architecture arch_32_2_034000 of mulf_arch_32_2_034000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -178,7 +178,7 @@ architecture arch_32_2_783000 of mulf_arch_32_2_783000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -292,7 +292,7 @@ architecture arch_32_2_875333 of mulf_arch_32_2_875333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -403,7 +403,7 @@ architecture arch_64_2_046000 of mulf_arch_64_2_046000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -569,7 +569,7 @@ architecture arch_64_2_758000 of mulf_arch_64_2_758000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -684,7 +684,7 @@ architecture arch_64_4_242333 of mulf_arch_64_4_242333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,

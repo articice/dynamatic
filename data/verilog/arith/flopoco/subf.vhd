@@ -34,7 +34,7 @@ architecture arch of subf_single_precision is
   -- intermediate output signal for Flopoco-simple-float to IEEE-754 conversion
   signal ip_result : std_logic_vector(32 + 1 downto 0);
 begin
-  join_inputs : entity work.join_type(arch) generic map(2)
+  join_inputs : entity work.vhdl_join(arch) generic map(2)
     port map(
       -- inputs
       ins_valid(0) => lhs_valid,
@@ -131,7 +131,7 @@ architecture arch of subf_double_precision is
   -- intermediate output signal for Flopoco-simple-float to IEEE-754 conversion
   signal ip_result : std_logic_vector(64 + 1 downto 0);
 begin
-  join_inputs : entity work.join_type(arch) generic map(2)
+  join_inputs : entity work.vhdl_join(arch) generic map(2)
     port map(
       -- inputs
       ins_valid(0) => lhs_valid,

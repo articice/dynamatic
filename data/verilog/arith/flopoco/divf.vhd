@@ -43,7 +43,7 @@ architecture arch_64_4_345000 of divf_arch_64_4_345000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -215,7 +215,7 @@ architecture arch_64_4_398000 of divf_arch_64_4_398000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -361,7 +361,7 @@ architecture arch_64_6_859333 of divf_arch_64_6_859333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -490,7 +490,7 @@ architecture arch_64_16_008000 of divf_arch_64_16_008000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -605,7 +605,7 @@ architecture arch_32_3_812000 of divf_arch_32_3_812000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -731,7 +731,7 @@ architecture arch_32_6_629333 of divf_arch_32_6_629333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -849,7 +849,7 @@ architecture arch_32_14_152000 of divf_arch_32_14_152000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,

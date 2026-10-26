@@ -8,7 +8,7 @@
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/flopoco/addf.vhd",
     "arch-name" : "addf_arch_$DATA_TYPE_$INTERNAL_DELAY",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "flopoco_ip_cores"]
+    "dependencies": ["vhdl_join", "delay_buffer", "oehb", "flopoco_ip_cores"]
   },
   {
     "name": "handshake.addf",
@@ -58,7 +58,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generator": "\"$DYNAMATIC/bin/generators/rtl-cmpf-generator\" \"$DYNAMATIC/data/verilog/arith/flopoco/cmpf.vhd\" \"$OUTPUT_DIR/$MODULE_NAME.vhd\" $MODULE_NAME $PREDICATE",
-    "dependencies": ["join_type", "flopoco_ip_cores"]
+    "dependencies": ["vhdl_join", "flopoco_ip_cores"]
   },
   {
     "name": "handshake.cmpf",
@@ -126,7 +126,7 @@
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/flopoco/divf.vhd",
     "arch-name" : "divf_arch_$DATA_TYPE_$INTERNAL_DELAY",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "flopoco_ip_cores"]
+    "dependencies": ["vhdl_join", "delay_buffer", "oehb", "flopoco_ip_cores"]
   },
   {
     "name": "handshake.divf",
@@ -243,7 +243,7 @@
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/flopoco/mulf.vhd",
     "arch-name" : "mulf_arch_$DATA_TYPE_$INTERNAL_DELAY",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "flopoco_ip_cores"]
+    "dependencies": ["vhdl_join", "delay_buffer", "oehb", "flopoco_ip_cores"]
   },
   {
     "name": "handshake.mulf",
@@ -331,7 +331,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/flopoco/subf.vhd",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "flopoco_ip_cores"]
+    "dependencies": ["vhdl_join", "delay_buffer", "oehb", "flopoco_ip_cores"]
   },
   {
     "name": "handshake.subf",
@@ -1032,6 +1032,9 @@
   },
   {
     "generic": "$DYNAMATIC/data/vhdl/support/flopoco_ip_cores.vhd"
+  },
+  {
+    "generic": "$DYNAMATIC/data/verilog/support/vhdl_join.vhd"
   },
   {
     "generic": "$DYNAMATIC/data/verilog/support/mc_support.v",

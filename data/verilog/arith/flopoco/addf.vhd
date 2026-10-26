@@ -43,7 +43,7 @@ architecture arch_64_2_705000 of addf_arch_64_2_705000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -166,7 +166,7 @@ architecture arch_64_5_091333 of addf_arch_64_5_091333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -283,7 +283,7 @@ architecture arch_64_9_068000 of addf_arch_64_9_068000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -394,7 +394,7 @@ architecture arch_32_2_798000 of addf_arch_32_2_798000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -540,7 +540,7 @@ architecture arch_32_2_922000 of addf_arch_32_2_922000 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,
@@ -659,7 +659,7 @@ architecture arch_32_3_649333 of addf_arch_32_3_649333 is
     begin
 
 
-          join_inputs : entity work.join_type(arch) generic map(2) 
+          join_inputs : entity work.vhdl_join(arch) generic map(2) 
     port map( 
       -- inputs 
       ins_valid(0) => lhs_valid,

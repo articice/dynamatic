@@ -29,7 +29,7 @@ architecture arch of cmpf_single_precision is
   signal ip_lhs : std_logic_vector(32 + 1 downto 0);
   signal ip_rhs : std_logic_vector(32 + 1 downto 0);
 begin
-  join_inputs : entity work.join_type(arch) generic map(2)
+  join_inputs : entity work.vhdl_join(arch) generic map(2)
     port map(
       -- inputs
       ins_valid(0) => lhs_valid,
@@ -113,7 +113,7 @@ begin
     outs_valid => result_valid,
     ins_ready  => oehb_ready
   );
-  join_inputs : entity work.join_type(arch) generic map(2)
+  join_inputs : entity work.vhdl_join(arch) generic map(2)
     port map(
       -- inputs
       ins_valid(0) => lhs_valid,

@@ -192,6 +192,13 @@ int IntegrationTest::run() {
              << "set-clock-period " << this->clockPeriod << std::endl
              << "set-output-dir " << outputDirName << std::endl;
 
+  // DYNAMATIC_MILP_SOLVER (gurobi or cbc) replaces Gurobi as the test's
+  // solver; tests that ask for CBC keep it.
+  std::string milpSolver = this->milpSolver;
+  if (const char *solver = std::getenv("DYNAMATIC_MILP_SOLVER");
+      solver && *solver && milpSolver == "gurobi")
+    milpSolver = solver;
+
   // clang-format off
   scriptFile << "compile"
              << " --buffer-algorithm " << this->bufferAlgorithm
@@ -202,7 +209,7 @@ int IntegrationTest::run() {
              << (this->useDuplication ? " --enable-duplication" : "")
              << (this->instrumentII ? " --instrument-ii" : "")
              << (this->useLSQSizing ? " --lsq-sizing" : "")
-             << " --milp-solver " << this->milpSolver << std::endl;
+             << " --milp-solver " << milpSolver << std::endl;
   // clang-format on
 
   // Assert testVHDL or testVerilog is true

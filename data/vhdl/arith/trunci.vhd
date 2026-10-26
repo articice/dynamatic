@@ -25,5 +25,5 @@ architecture arch of trunci is
 begin
   outs       <= ins(OUTPUT_TYPE - 1 downto 0);
   outs_valid <= ins_valid;
-  ins_ready  <= not ins_valid or (ins_valid and outs_ready);
+  ins_ready  <= outs_ready;
 end architecture;

@@ -17,6 +17,6 @@ module trunci #(
 
   assign outs = ins[OUTPUT_TYPE - 1 : 0];
   assign outs_valid = ins_valid;
-  assign ins_ready = ~ins_valid | (ins_valid & outs_ready);
+  assign ins_ready = outs_ready;
 
 endmodule

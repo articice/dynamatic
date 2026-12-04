@@ -413,7 +413,9 @@ LogicalResult RTLMatch::registerBitwidthParameter(hw::HWModuleExternOp &modOp,
              handshakeOp == "handshake.extf" ||
              handshakeOp == "handshake.maximumf" ||
              handshakeOp == "handshake.minimumf" ||
-             handshakeOp == "handshake.join" || handshakeOp == "ii_monitor") {
+             handshakeOp == "handshake.join" || handshakeOp == "ii_monitor" ||
+             // warp's units (warp flow/rtl/mc): widths as explicit parameters
+             handshakeOp.starts_with("warp.")) {
     // Skip
   } else if (handshakeOp == "handshake.ram") {
     // NOTE: this port order is currently hardcoded in HandshakeToHW.cpp
@@ -551,7 +553,9 @@ RTLMatch::registerExtraSignalParameters(hw::HWModuleExternOp &modOp,
       handshakeOp == "mem_to_bram" ||
       handshakeOp == "handshake.lsq" ||
       handshakeOp == "handshake.sharing_wrapper" ||
-      handshakeOp == "handshake.ram"
+      handshakeOp == "handshake.ram" ||
+      // warp's units (warp flow/rtl/mc): no extra signals
+      handshakeOp.starts_with("warp.")
       // clang-format on
   ) {
     // Skip

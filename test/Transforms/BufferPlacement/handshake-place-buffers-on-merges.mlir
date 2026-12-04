@@ -53,3 +53,38 @@ handshake.func @dataMergeTwoInputs(%a: !handshake.channel<i32>, %b: !handshake.c
   %merge = merge %a, %b : <i32>
   end %merge : <i32>
 }
+
+// -----
+
+// A control merge with several inputs gets both slots on its index output too:
+// the index's valid comes from the same internal lazy fork as the data's.
+
+// CHECK-LABEL:   handshake.func @controlMergeIndex(
+// CHECK:           %[[RES:.*]], %[[IDX:.*]] = control_merge
+// CHECK-DAG:       %[[RDV:.*]] = buffer %[[RES]], bufferType = ONE_SLOT_BREAK_DV, numSlots = 1, dvLatency = 1 : <>
+// CHECK-DAG:       %[[RR:.*]] = buffer %[[RDV]], bufferType = ONE_SLOT_BREAK_R, numSlots = 1, dvLatency = 0 : <>
+// CHECK-DAG:       %[[IDV:.*]] = buffer %[[IDX]], bufferType = ONE_SLOT_BREAK_DV, numSlots = 1, dvLatency = 1 : <i1>
+// CHECK-DAG:       %[[IR:.*]] = buffer %[[IDV]], bufferType = ONE_SLOT_BREAK_R, numSlots = 1, dvLatency = 0 : <i1>
+// CHECK:           end %[[RR]], %[[IR]] : <>, <i1>
+handshake.func @controlMergeIndex(%start: !handshake.control<>) -> (!handshake.control<>, !handshake.channel<i1>) {
+  %fork:2 = fork [2] %start : <>
+  %result, %index = control_merge [%fork#0, %fork#1] : [<>, <>] to <>, <i1>
+  end %result, %index : <>, <i1>
+}
+
+// -----
+
+// Every output of a lazy fork gets an opaque and a transparent slot: an
+// output's valid waits for the other outputs' readies.
+
+// CHECK-LABEL:   handshake.func @lazyFork(
+// CHECK:           %[[LF:.*]]:2 = lazy_fork [2]
+// CHECK-DAG:       %[[DV0:.*]] = buffer %[[LF]]#0, bufferType = ONE_SLOT_BREAK_DV, numSlots = 1, dvLatency = 1 : <>
+// CHECK-DAG:       %[[R0:.*]] = buffer %[[DV0]], bufferType = ONE_SLOT_BREAK_R, numSlots = 1, dvLatency = 0 : <>
+// CHECK-DAG:       %[[DV1:.*]] = buffer %[[LF]]#1, bufferType = ONE_SLOT_BREAK_DV, numSlots = 1, dvLatency = 1 : <>
+// CHECK-DAG:       %[[R1:.*]] = buffer %[[DV1]], bufferType = ONE_SLOT_BREAK_R, numSlots = 1, dvLatency = 0 : <>
+// CHECK:           end %[[R0]], %[[R1]] : <>, <>
+handshake.func @lazyFork(%start: !handshake.control<>) -> (!handshake.control<>, !handshake.control<>) {
+  %lf:2 = lazy_fork [2] %start : <>
+  end %lf#0, %lf#1 : <>, <>
+}

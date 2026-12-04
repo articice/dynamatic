@@ -739,9 +739,30 @@ LogicalResult HandshakePlaceBuffersPass::placeWithoutUsingMILP() {
     if (failed(mapChannelsToProperties(funcOp, timingDB, channelProps)))
       return failure();
 
+    // Gives a channel at least one opaque and one transparent slot, unless a
+    // constraint explicitly prevents us from putting a buffer there
+    auto requireBothSlots = [&](Value channel, Operation *op, StringRef what) {
+      ChannelBufProps &props = channelProps[channel];
+      if (props.maxTrans.value_or(1) >= 1) {
+        props.minTrans = std::max(props.minTrans, 1U);
+      } else {
+        op->emitWarning()
+            << "Cannot place transparent buffer on " << what
+            << " due to channel-specific buffering constraints. This may "
+               "yield an invalid buffering.";
+      }
+      if (props.maxOpaque.value_or(1) >= 1) {
+        props.minOpaque = std::max(props.minOpaque, 1U);
+      } else {
+        op->emitWarning()
+            << "Cannot place opaque buffer on " << what
+            << " due to channel-specific buffering constraints. This may "
+               "yield an invalid buffering.";
+      }
+    };
+
     // Make sure that the data output channels of all merge-like operations have
-    // at least one opaque and one transparent slot, unless a constraint
-    // explicitly prevents us from putting a buffer there
+    // at least one opaque and one transparent slot
     for (auto mergeLikeOp : funcOp.getOps<MergeLikeOpInterface>()) {
       // A merge with a single input (the entry of a block with one
       // predecessor) does not close a cycle: every cycle also goes through a
@@ -749,44 +770,31 @@ LogicalResult HandshakePlaceBuffersPass::placeWithoutUsingMILP() {
       // removes it later, and its buffers would remain on a straight path
       if (mergeLikeOp.getDataOperands().size() < 2)
         continue;
-      ChannelBufProps &resProps = channelProps[mergeLikeOp->getResult(0)];
-      if (resProps.maxTrans.value_or(1) >= 1) {
-        resProps.minTrans = std::max(resProps.minTrans, 1U);
-      } else {
-        mergeLikeOp->emitWarning()
-            << "Cannot place transparent buffer on merge-like operation's "
-               "output due to channel-specific buffering constraints. This may "
-               "yield an invalid buffering.";
-      }
-      if (resProps.maxOpaque.value_or(1) >= 1) {
-        resProps.minOpaque = std::max(resProps.minOpaque, 1U);
-      } else {
-        mergeLikeOp->emitWarning()
-            << "Cannot place opaque buffer on merge-like operation's "
-               "output due to channel-specific buffering constraints. This may "
-               "yield an invalid buffering.";
-      }
+      requireBothSlots(mergeLikeOp->getResult(0), mergeLikeOp,
+                       "merge-like operation's output");
+      // A control merge's index output too: its valid comes from the same
+      // internal lazy fork as the data output's, so it waits for the index
+      // channel's ready, and an unbuffered index channel lets a path from that
+      // ready back to the merge's inputs close a combinational cycle
+      if (auto cmergeOp = dyn_cast<handshake::ControlMergeOp>(
+              mergeLikeOp.getOperation()))
+        requireBothSlots(cmergeOp.getIndex(), cmergeOp,
+                         "control merge's index output");
     }
 
-    for (auto initOp : funcOp.getOps<handshake::InitOp>()) {
-      ChannelBufProps &resProps = channelProps[initOp->getResult(0)];
-      if (resProps.maxTrans.value_or(1) >= 1) {
-        resProps.minTrans = std::max(resProps.minTrans, 1U);
-      } else {
-        initOp->emitWarning()
-            << "Cannot place transparent buffer on init operation's output "
-               "due to channel-specific buffering constraints. This may yield "
-               "an invalid buffering.";
-      }
-      if (resProps.maxOpaque.value_or(1) >= 1) {
-        resProps.minOpaque = std::max(resProps.minOpaque, 1U);
-      } else {
-        initOp->emitWarning()
-            << "Cannot place opaque buffer on init operation's output due to "
-               "channel-specific buffering constraints. This may yield an "
-               "invalid buffering.";
-      }
-    }
+    for (auto initOp : funcOp.getOps<handshake::InitOp>())
+      requireBothSlots(initOp->getResult(0), initOp, "init operation's output");
+
+    // A lazy fork's outputs: an output's valid waits for the readies of all
+    // the others, so a path from one output's ready back to another output's
+    // valid (reconvergence through a join, a branch condition, an LSQ) is a
+    // combinational cycle unless every output has both an opaque slot (breaks
+    // valid) and a transparent one (breaks ready). The lazy forks of a block's
+    // control token for LSQ group allocation, the start token's among them,
+    // otherwise get only one kind of slot from their users' constraints
+    for (auto lazyForkOp : funcOp.getOps<handshake::LazyForkOp>())
+      for (Value res : lazyForkOp->getResults())
+        requireBothSlots(res, lazyForkOp, "lazy fork's output");
 
     // Place the minimal number of buffers (as specified by the buffering
     // constraints on each channel) for each channel, deducting internal unit

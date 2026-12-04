@@ -873,9 +873,10 @@ void TranslateLLVMToStd::translateMemsetIntrinsic(llvm::CallInst *callInst) {
     offset = builder.create<arith::ConstantOp>(
         UnknownLoc::get(ctx), IntegerAttr::get(builder.getIndexType(), 0));
   } else {
-    // Normal case
+    // Normal case: like loads and stores, the memref of the base (an alloca's
+    // value is only its zero offset)
     const llvm::Value *baseAddressLLVM = findBase(callInst->getArgOperand(0));
-    memref = valueMap.at(baseAddressLLVM);
+    memref = llvmPtrToMemRefMap.at(baseAddressLLVM);
     offset = valueMap[callInst->getArgOperand(0)];
   }
 
